@@ -15,7 +15,9 @@ jobs:
           tar xzf pawnc-3.10.10-linux.tar.gz
           git clone --depth 1 https://github.com/pawn-lang/samp-stdlib.git
           export LD_LIBRARY_PATH=$PWD/pawnc-3.10.10-linux/lib
-          ./pawnc-3.10.10-linux/bin/pawncc myrp.pwn -i./samp-stdlib -i./pawnc-3.10.10-linux/include -omyrp.amx
+          CORE=$(find . -name core.inc | head -1)
+          INC=$(dirname "$CORE")
+          ./pawnc-3.10.10-linux/bin/pawncc myrp.pwn -i./samp-stdlib -i$INC -omyrp.amx || { echo "--- DEBUG ---"; echo "core.inc: $CORE"; ls pawnc-3.10.10-linux; ls samp-stdlib; exit 1; }
       - name: Save
         run: |
           git config user.name github-actions
