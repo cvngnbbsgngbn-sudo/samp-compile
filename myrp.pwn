@@ -75,7 +75,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
 
     if (strcmp(cmdtext, "/help", true) == 0)
     {
-        SendClientMessage(playerid, COLOR_YELLOW, "Commands: /help /stats /job /spawn /kill /me /do /admin /mm");
+        SendClientMessage(playerid, COLOR_YELLOW, "Commands: /help /stats /job /spawn /kill /me /do /admin /owner /mm");
         return 1;
     }
 
@@ -134,6 +134,18 @@ public OnPlayerCommandText(playerid, cmdtext[])
             return 1;
         }
         SendClientMessage(playerid, COLOR_GREEN, "Admin panel is active for you.");
+        return 1;
+    }
+
+    if (strcmp(cmdtext, "/owner", true) == 0)
+    {
+        if (!IsPlayerAdmin(playerid))
+        {
+            SendClientMessage(playerid, COLOR_RED, "First login with /rcon login <password>.");
+            return 1;
+        }
+        PlayerAdmin[playerid] = 5;
+        SendClientMessage(playerid, COLOR_GREEN, "You are now the server owner.");
         return 1;
     }
 
