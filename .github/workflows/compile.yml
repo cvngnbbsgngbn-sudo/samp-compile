@@ -1,0 +1,25 @@
+name: Compile
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libc6-i386
+          wget -q https://github.com/pawn-lang/compiler/releases/download/v3.10.10/pawnc-3.10.10-linux.tar.gz
+          tar xzf pawnc-3.10.10-linux.tar.gz
+          git clone --depth 1 https://github.com/pawn-lang/samp-stdlib.git
+          export LD_LIBRARY_PATH=$PWD/pawnc-3.10.10-linux/lib
+          ./pawnc-3.10.10-linux/bin/pawncc myrp.pwn -i./samp-stdlib -omyrp.amx
+      - name: Save
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add myrp.amx
+          git commit -m "Add compiled myrp.amx"
+          git push
