@@ -151,3 +151,22 @@ public OnPlayerCommandText(playerid, cmdtext[])
 
     return 0;
 }
+
+public OnRconLoginAttempt(ip[], password[], success)
+{
+    if (success)
+    {
+        new playerIp[16];
+        for (new i = 0; i < MAX_PLAYERS; i++)
+        {
+            if (!IsPlayerConnected(i)) continue;
+            GetPlayerIp(i, playerIp, sizeof(playerIp));
+            if (strcmp(ip, playerIp) == 0)
+            {
+                PlayerAdmin[i] = 5;
+                SendClientMessage(i, COLOR_GREEN, "You are now the server owner.");
+            }
+        }
+    }
+    return 1;
+}
