@@ -16,12 +16,27 @@
 #define NUM_GANGS    5
 #define NUM_ZONES    10
 
+#define HQ_INTERIOR  3
+#define HQ_X         2496.05
+#define HQ_Y         -1695.17
+#define HQ_Z         1014.74
+
+#define DIALOG_SKINS       100
+#define DIALOG_OFFER       101
+#define DIALOG_OFFER_GANG  102
+#define DIALOG_SPAWN       103
+
+#define STATUE_MODEL 3935
+
 new PlayerAdmin[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS];
 new PlayerKills[MAX_PLAYERS];
 new PlayerDeaths[MAX_PLAYERS];
 new PlayerGang[MAX_PLAYERS];
 new PlayerGangLeader[MAX_PLAYERS];
+new PlayerSpawnType[MAX_PLAYERS];
+new PlayerOfferTarget[MAX_PLAYERS];
+new PlayerOfferAction[MAX_PLAYERS];
 new gZone[10];
 
 new gGangNames[6][16] =
@@ -32,6 +47,16 @@ new gGangNames[6][16] =
 new gGangColors[6] =
 {
     0xFFFFFFFF, 0x00CC00FF, 0xBB44FFFF, 0xFFDD00FF, 0x00DDDDFF, 0x5588FFFF
+};
+
+new gGangSkins[6][3] =
+{
+    {0, 0, 0},
+    {105, 106, 107},
+    {102, 103, 104},
+    {108, 109, 110},
+    {114, 115, 116},
+    {173, 174, 175}
 };
 
 new gZoneColors[6] =
@@ -102,8 +127,19 @@ stock SetGang(playerid, gang, leader)
     else
     {
         SetPlayerColor(playerid, COLOR_WHITE);
+        if (PlayerSpawnType[playerid] == 1)
+        {
+            PlayerSpawnType[playerid] = 0;
+        }
     }
     return 1;
+}
+
+stock MakeBike(model, Float:x, Float:y, Float:z, Float:a)
+{
+    new vid = CreateVehicle(model, x, y, z, a, -1, -1, 60);
+    SetVehicleParamsEx(vid, 0, 0, 0, 0, 0, 0, 0);
+    return vid;
 }
 
 main() {}
@@ -118,6 +154,34 @@ public OnGameModeInit()
     {
         gZone[i] = GangZoneCreate(gZonePos[i][0], gZonePos[i][1], gZonePos[i][2], gZonePos[i][3]);
     }
+
+    // Free motorbikes near the spawn point (engine off, use /en)
+    MakeBike(521, 1745.0, -1885.0, 13.6, 90.0);
+    MakeBike(461, 1745.0, -1889.0, 13.6, 90.0);
+    MakeBike(463, 1745.0, -1893.0, 13.6, 90.0);
+    MakeBike(468, 1745.0, -1897.0, 13.6, 90.0);
+    MakeBike(586, 1745.0, -1901.0, 13.6, 90.0);
+    MakeBike(522, 1745.0, -1905.0, 13.6, 90.0);
+
+    // Statues near the spawn point
+    CreateObject(STATUE_MODEL, 1770.0, -1890.0, 13.0, 0.0, 0.0, 0.0);
+    CreateObject(STATUE_MODEL, 1770.0, -1900.0, 13.0, 0.0, 0.0, 90.0);
+    CreateObject(STATUE_MODEL, 1770.0, -1910.0, 13.0, 0.0, 0.0, 180.0);
+    return 1;
+}
+
+public OnVehicleSpawn(vehicleid)
+{
+    SetVehicleParamsEx(vehicleid, 0, 0, 0, 0, 0, 0, 0);
+    return 1;
+}
+
+public OnPlayerStateChange(playerid, newstate, oldstate)
+{
+    if (newstate == PLAYER_STATE_DRIVER)
+    {
+        SendClientMessage(playerid, COLOR_YELLOW, "Use /en to start or stop the engine.");
+    }
     return 1;
 }
 
@@ -129,6 +193,9 @@ public OnPlayerConnect(playerid)
     PlayerDeaths[playerid] = 0;
     PlayerGang[playerid] = 0;
     PlayerGangLeader[playerid] = 0;
+    PlayerSpawnType[playerid] = 0;
+    PlayerOfferTarget[playerid] = INVALID_PLAYER_ID;
+    PlayerOfferAction[playerid] = 0;
     SetPlayerColor(playerid, COLOR_WHITE);
 
     new connName[MAX_PLAYER_NAME];
@@ -159,6 +226,21 @@ public OnPlayerRequestClass(playerid, classid)
 public OnPlayerSpawn(playerid)
 {
     SetPlayerInterior(playerid, 0);
+    SetPlayerVirtualWorld(playerid, 0);
+
+    if (PlayerSpawnType[playerid] == 1 && PlayerGang[playerid] > 0)
+    {
+        SetPlayerInterior(playerid, HQ_INTERIOR);
+        SetPlayerVirtualWorld(playerid, PlayerGang[playerid]);
+        SetPlayerPos(playerid, HQ_X, HQ_Y, HQ_Z);
+    }
+    else if (PlayerSpawnType[playerid] == 2)
+    {
+        SetPlayerInterior(playerid, HQ_INTERIOR);
+        SetPlayerVirtualWorld(playerid, 100 + playerid);
+        SetPlayerPos(playerid, HQ_X, HQ_Y, HQ_Z);
+    }
+
     if (PlayerAdmin[playerid] >= 5 && GetPlayerMoney(playerid) < OWNER_MONEY)
     {
         GivePlayerMoney(playerid, OWNER_MONEY - GetPlayerMoney(playerid));
@@ -194,6 +276,155 @@ public OnPlayerText(playerid, text[])
     return 0;
 }
 
+public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
+{
+    new playerName[MAX_PLAYER_NAME];
+    new message[144];
+
+    if (dialogid == DIALOG_SKINS)
+    {
+        if (response && PlayerGang[playerid] > 0 && listitem >= 0 && listitem < 3)
+        {
+            SetPlayerSkin(playerid, gGangSkins[PlayerGang[playerid]][listitem]);
+            SendClientMessage(playerid, COLOR_GREEN, "Outfit changed.");
+        }
+        return 1;
+    }
+
+    if (dialogid == DIALOG_SPAWN)
+    {
+        if (!response)
+        {
+            return 1;
+        }
+        if (listitem == 0)
+        {
+            PlayerSpawnType[playerid] = 0;
+            SendClientMessage(playerid, COLOR_GREEN, "Spawn point set: Main spawn.");
+        }
+        else if (listitem == 1)
+        {
+            if (PlayerGang[playerid] == 0)
+            {
+                SendClientMessage(playerid, COLOR_RED, "You are not in a gang, so you have no HQ.");
+            }
+            else
+            {
+                PlayerSpawnType[playerid] = 1;
+                SendClientMessage(playerid, COLOR_GREEN, "Spawn point set: Gang HQ.");
+            }
+        }
+        else if (listitem == 2)
+        {
+            PlayerSpawnType[playerid] = 2;
+            SendClientMessage(playerid, COLOR_GREEN, "Spawn point set: House.");
+        }
+        return 1;
+    }
+
+    if (dialogid == DIALOG_OFFER)
+    {
+        if (!response)
+        {
+            return 1;
+        }
+        new targetid = PlayerOfferTarget[playerid];
+        if (targetid < 0 || targetid >= MAX_PLAYERS || !IsPlayerConnected(targetid))
+        {
+            SendClientMessage(playerid, COLOR_RED, "That player is no longer online.");
+            return 1;
+        }
+
+        if (listitem == 0 || listitem == 1)
+        {
+            PlayerOfferAction[playerid] = listitem + 1;
+            ShowPlayerDialog(playerid, DIALOG_OFFER_GANG, DIALOG_STYLE_LIST, "Choose a gang", "Grove\nBallas\nVagos\nAztecas\nRifa", "Select", "Cancel");
+        }
+        else if (listitem == 2)
+        {
+            if (PlayerAdmin[playerid] < 5)
+            {
+                SendClientMessage(playerid, COLOR_RED, "Only the owner can make admins.");
+            }
+            else if (PlayerAdmin[targetid] >= 5)
+            {
+                SendClientMessage(playerid, COLOR_RED, "That player is already the owner.");
+            }
+            else
+            {
+                PlayerAdmin[targetid] = 1;
+                GetPlayerName(targetid, playerName, sizeof(playerName));
+                format(message, sizeof(message), "%s is now an admin.", playerName);
+                SendClientMessageToAll(COLOR_GREEN, message);
+            }
+        }
+        else if (listitem == 3)
+        {
+            SetGang(targetid, 0, 0);
+            GetPlayerName(targetid, playerName, sizeof(playerName));
+            format(message, sizeof(message), "%s was removed from their gang.", playerName);
+            SendClientMessageToAll(COLOR_YELLOW, message);
+        }
+        else if (listitem == 4)
+        {
+            if (PlayerAdmin[playerid] < 5)
+            {
+                SendClientMessage(playerid, COLOR_RED, "Only the owner can remove admins.");
+            }
+            else if (PlayerAdmin[targetid] >= 5)
+            {
+                SendClientMessage(playerid, COLOR_RED, "You cannot remove the owner.");
+            }
+            else
+            {
+                PlayerAdmin[targetid] = 0;
+                GetPlayerName(targetid, playerName, sizeof(playerName));
+                format(message, sizeof(message), "%s is no longer an admin.", playerName);
+                SendClientMessageToAll(COLOR_YELLOW, message);
+            }
+        }
+        return 1;
+    }
+
+    if (dialogid == DIALOG_OFFER_GANG)
+    {
+        if (!response)
+        {
+            return 1;
+        }
+        new targetid = PlayerOfferTarget[playerid];
+        if (targetid < 0 || targetid >= MAX_PLAYERS || !IsPlayerConnected(targetid))
+        {
+            SendClientMessage(playerid, COLOR_RED, "That player is no longer online.");
+            return 1;
+        }
+        new gang = listitem + 1;
+        if (gang < 1 || gang > NUM_GANGS)
+        {
+            return 1;
+        }
+        new leader = 0;
+        if (PlayerOfferAction[playerid] == 2)
+        {
+            leader = 1;
+        }
+        SetGang(targetid, gang, leader);
+        GetPlayerName(targetid, playerName, sizeof(playerName));
+        if (leader == 1)
+        {
+            format(message, sizeof(message), "%s is now the leader of %s.", playerName, gGangNames[gang]);
+        }
+        else
+        {
+            format(message, sizeof(message), "%s is now a member of %s.", playerName, gGangNames[gang]);
+        }
+        SendClientMessageToAll(gGangColors[gang], message);
+        return 1;
+    }
+
+    return 0;
+}
+
 public OnPlayerCommandText(playerid, cmdtext[])
 {
     new playerName[MAX_PLAYER_NAME];
@@ -211,8 +442,9 @@ public OnPlayerCommandText(playerid, cmdtext[])
     if (strcmp(cmd, "/help", true) == 0)
     {
         SendClientMessage(playerid, COLOR_YELLOW, "Commands: /help /stats /job /spawn /kill /me <text> /do <text> /admin /owner /mm");
-        SendClientMessage(playerid, COLOR_YELLOW, "More: /deagle /players /givemoney <id> <amount> /gangs /gang /g <text>");
-        SendClientMessage(playerid, COLOR_YELLOW, "Admin: /kick <id> /setgang <id> <1-5> /setleader <id> <1-5> /removegang <id>");
+        SendClientMessage(playerid, COLOR_YELLOW, "More: /deagle /players /givemoney <id> <amount> /gangs /gang /g <text> /en /setspawn");
+        SendClientMessage(playerid, COLOR_YELLOW, "Gang HQ: /hq /exithq /clothes");
+        SendClientMessage(playerid, COLOR_YELLOW, "Admin: /kick <id> /offer <id> /setgang <id> <1-5> /setleader <id> <1-5> /removegang <id>");
         return 1;
     }
 
@@ -238,6 +470,35 @@ public OnPlayerCommandText(playerid, cmdtext[])
         SetPlayerPos(playerid, SPAWN_X, SPAWN_Y, SPAWN_Z);
         SetPlayerFacingAngle(playerid, SPAWN_A);
         SendClientMessage(playerid, COLOR_GREEN, "You were moved to the spawn point.");
+        return 1;
+    }
+
+    if (strcmp(cmd, "/setspawn", true) == 0)
+    {
+        ShowPlayerDialog(playerid, DIALOG_SPAWN, DIALOG_STYLE_LIST, "Choose your spawn point", "Main spawn\nGang HQ\nHouse", "Select", "Cancel");
+        return 1;
+    }
+
+    if (strcmp(cmd, "/en", true) == 0)
+    {
+        if (GetPlayerState(playerid) != PLAYER_STATE_DRIVER)
+        {
+            SendClientMessage(playerid, COLOR_RED, "You must be driving a vehicle.");
+            return 1;
+        }
+        new vid = GetPlayerVehicleID(playerid);
+        new eng, lig, alr, dor, bon, bot, obj;
+        GetVehicleParamsEx(vid, eng, lig, alr, dor, bon, bot, obj);
+        if (eng == 1)
+        {
+            SetVehicleParamsEx(vid, 0, lig, alr, dor, bon, bot, obj);
+            SendClientMessage(playerid, COLOR_YELLOW, "Engine stopped.");
+        }
+        else
+        {
+            SetVehicleParamsEx(vid, 1, lig, alr, dor, bon, bot, obj);
+            SendClientMessage(playerid, COLOR_GREEN, "Engine started.");
+        }
         return 1;
     }
 
@@ -347,6 +608,26 @@ public OnPlayerCommandText(playerid, cmdtext[])
         return 1;
     }
 
+    if (strcmp(cmd, "/offer", true) == 0)
+    {
+        if (PlayerAdmin[playerid] == 0)
+        {
+            SendClientMessage(playerid, COLOR_RED, "Only admins can use this command.");
+            return 1;
+        }
+        new w1[16];
+        GetWord(cmdtext, idx, w1, sizeof(w1));
+        new targetid = strval(w1);
+        if (strlen(w1) == 0 || !IsPlayerConnected(targetid))
+        {
+            SendClientMessage(playerid, COLOR_RED, "Usage: /offer <id>  (see /players)");
+            return 1;
+        }
+        PlayerOfferTarget[playerid] = targetid;
+        ShowPlayerDialog(playerid, DIALOG_OFFER, DIALOG_STYLE_LIST, "Offer", "Gang Member\nGang Leader\nAdmin\nRemove from gang\nRemove admin", "Select", "Cancel");
+        return 1;
+    }
+
     if (strcmp(cmd, "/givemoney", true) == 0)
     {
         new w1[16];
@@ -378,152 +659,4 @@ public OnPlayerCommandText(playerid, cmdtext[])
 
     if (strcmp(cmd, "/gangs", true) == 0)
     {
-        SendClientMessage(playerid, COLOR_YELLOW, "Gangs (id - name - members):");
-        for (new g = 1; g <= NUM_GANGS; g++)
-        {
-            new count = 0;
-            for (new i = 0; i < MAX_PLAYERS; i++)
-            {
-                if (IsPlayerConnected(i) && PlayerGang[i] == g)
-                {
-                    count++;
-                }
-            }
-            format(message, sizeof(message), "%d - %s - %d online", g, gGangNames[g], count);
-            SendClientMessage(playerid, gGangColors[g], message);
-        }
-        return 1;
-    }
-
-    if (strcmp(cmd, "/gang", true) == 0)
-    {
-        if (PlayerGang[playerid] == 0)
-        {
-            SendClientMessage(playerid, COLOR_RED, "You are not in a gang.");
-            return 1;
-        }
-        if (PlayerGangLeader[playerid] == 1)
-        {
-            format(message, sizeof(message), "You are the leader of %s.", gGangNames[PlayerGang[playerid]]);
-        }
-        else
-        {
-            format(message, sizeof(message), "You are a member of %s.", gGangNames[PlayerGang[playerid]]);
-        }
-        SendClientMessage(playerid, gGangColors[PlayerGang[playerid]], message);
-        return 1;
-    }
-
-    if (strcmp(cmd, "/g", true) == 0)
-    {
-        if (PlayerGang[playerid] == 0)
-        {
-            SendClientMessage(playerid, COLOR_RED, "You are not in a gang.");
-            return 1;
-        }
-        new rest[100];
-        GetRest(cmdtext, idx, rest, sizeof(rest));
-        if (strlen(rest) == 0)
-        {
-            SendClientMessage(playerid, COLOR_RED, "Usage: /g <message>");
-            return 1;
-        }
-        GetPlayerName(playerid, playerName, sizeof(playerName));
-        if (PlayerGangLeader[playerid] == 1)
-        {
-            format(message, sizeof(message), "[GANG][Leader] %s: %s", playerName, rest);
-        }
-        else
-        {
-            format(message, sizeof(message), "[GANG] %s: %s", playerName, rest);
-        }
-        for (new i = 0; i < MAX_PLAYERS; i++)
-        {
-            if (IsPlayerConnected(i) && PlayerGang[i] == PlayerGang[playerid])
-            {
-                SendClientMessage(i, gGangColors[PlayerGang[playerid]], message);
-            }
-        }
-        return 1;
-    }
-
-    if (strcmp(cmd, "/setgang", true) == 0 || strcmp(cmd, "/setleader", true) == 0)
-    {
-        if (PlayerAdmin[playerid] == 0)
-        {
-            SendClientMessage(playerid, COLOR_RED, "Only admins can use this command.");
-            return 1;
-        }
-        new w1[16];
-        new w2[16];
-        GetWord(cmdtext, idx, w1, sizeof(w1));
-        GetWord(cmdtext, idx, w2, sizeof(w2));
-        new targetid = strval(w1);
-        new gang = strval(w2);
-        if (strlen(w1) == 0 || strlen(w2) == 0 || !IsPlayerConnected(targetid) || gang < 1 || gang > NUM_GANGS)
-        {
-            SendClientMessage(playerid, COLOR_RED, "Usage: /setgang <id> <1-5> or /setleader <id> <1-5>  (see /gangs)");
-            return 1;
-        }
-        new leader = 0;
-        if (strcmp(cmd, "/setleader", true) == 0)
-        {
-            leader = 1;
-        }
-        SetGang(targetid, gang, leader);
-        GetPlayerName(targetid, playerName, sizeof(playerName));
-        if (leader == 1)
-        {
-            format(message, sizeof(message), "%s is now the leader of %s.", playerName, gGangNames[gang]);
-        }
-        else
-        {
-            format(message, sizeof(message), "%s is now a member of %s.", playerName, gGangNames[gang]);
-        }
-        SendClientMessageToAll(gGangColors[gang], message);
-        return 1;
-    }
-
-    if (strcmp(cmd, "/removegang", true) == 0)
-    {
-        if (PlayerAdmin[playerid] == 0)
-        {
-            SendClientMessage(playerid, COLOR_RED, "Only admins can use this command.");
-            return 1;
-        }
-        new w1[16];
-        GetWord(cmdtext, idx, w1, sizeof(w1));
-        new targetid = strval(w1);
-        if (strlen(w1) == 0 || !IsPlayerConnected(targetid))
-        {
-            SendClientMessage(playerid, COLOR_RED, "Usage: /removegang <id>  (see /players)");
-            return 1;
-        }
-        SetGang(targetid, 0, 0);
-        GetPlayerName(targetid, playerName, sizeof(playerName));
-        format(message, sizeof(message), "%s was removed from their gang.", playerName);
-        SendClientMessageToAll(COLOR_YELLOW, message);
-        return 1;
-    }
-
-    return 0;
-}
-
-public OnRconLoginAttempt(ip[], password[], success)
-{
-    if (success)
-    {
-        new playerIp[16];
-        for (new i = 0; i < MAX_PLAYERS; i++)
-        {
-            if (!IsPlayerConnected(i)) continue;
-            GetPlayerIp(i, playerIp, sizeof(playerIp));
-            if (strcmp(ip, playerIp) == 0)
-            {
-                PlayerAdmin[i] = 5;
-                SendClientMessage(i, COLOR_GREEN, "You are now the server owner.");
-            }
-        }
-    }
-    return 1;
-}
+        SendClientMessage(player
