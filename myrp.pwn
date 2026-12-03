@@ -155,7 +155,6 @@ public OnGameModeInit()
         gZone[i] = GangZoneCreate(gZonePos[i][0], gZonePos[i][1], gZonePos[i][2], gZonePos[i][3]);
     }
 
-    // Free motorbikes near the spawn point (engine off, use /en)
     MakeBike(521, 1745.0, -1885.0, 13.6, 90.0);
     MakeBike(461, 1745.0, -1889.0, 13.6, 90.0);
     MakeBike(463, 1745.0, -1893.0, 13.6, 90.0);
@@ -163,7 +162,6 @@ public OnGameModeInit()
     MakeBike(586, 1745.0, -1901.0, 13.6, 90.0);
     MakeBike(522, 1745.0, -1905.0, 13.6, 90.0);
 
-    // Statues near the spawn point
     CreateObject(STATUE_MODEL, 1770.0, -1890.0, 13.0, 0.0, 0.0, 0.0);
     CreateObject(STATUE_MODEL, 1770.0, -1900.0, 13.0, 0.0, 0.0, 90.0);
     CreateObject(STATUE_MODEL, 1770.0, -1910.0, 13.0, 0.0, 0.0, 180.0);
@@ -659,4 +657,6 @@ public OnPlayerCommandText(playerid, cmdtext[])
 
     if (strcmp(cmd, "/gangs", true) == 0)
     {
-        SendClientMessage(player
+        SendClientMessage(playerid, COLOR_YELLOW, "Gangs (id - name - members):");
+        for (new g = 1; g <= NUM_GANGS; g++)
+      
